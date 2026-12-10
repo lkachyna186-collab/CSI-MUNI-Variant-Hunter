@@ -1,0 +1,2142 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSI MUNI: Variant Hunt</title>
+  <style>
+    /* =========================================================================
+       JEDNODUCHÝ KLASICKÝ VZHLED V ŠTÝLE BIOEDIT (SVĚTLÝ / NEUTRÁLNÍ)
+       ========================================================================= */
+    :root {
+      --bg-window: #e9edf2;
+      --bg-panel: #ffffff;
+      --bg-strip: #f4f6f9;
+      --border: #b8c2cc;
+      --border-dark: #8c99a6;
+      --text: #182026;
+      --text-muted: #52606d;
+
+      /* Výrazné barevné odlišení Reference (WT) vs. Pacient */
+      --ref-label-bg: #e0f2fe;
+      --ref-label-border: #0284c7;
+      --ref-label-text: #0c4a6e;
+      --ref-row-tint: #f8fcff;
+
+      --pat-label-bg: #ffedd5;
+      --pat-label-border: #ea580c;
+      --pat-label-text: #7c2d12;
+      --pat-row-tint: #fffbf7;
+
+      /* Klasické farby chromatogramu: A=zelená, C=modrá, G=čierna, T=červená, IUPAC=fialová */
+      --c-a: #15803d;
+      --c-c: #1d4ed8;
+      --c-g: #111827;
+      --c-t: #dc2626;
+      --c-iupac: #7e22ce;
+
+      --mono: Consolas, "Courier New", monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg-window);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.4;
+      padding: 10px;
+    }
+
+    .window {
+      max-width: 1300px;
+      margin: 0 auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dark);
+      border-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Horní panel nástrojů v stylu BioEdit */
+    .toolbar {
+      background: var(--bg-strip);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toolbar-left,
+    .toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .app-name {
+      font-weight: 700;
+      font-size: 15px;
+      margin-right: 6px;
+    }
+
+    .toolbar-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 2px 6px;
+    }
+
+    .toolbar-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    button,
+    textarea {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    button {
+      background: #f8fafc;
+      border: 1px solid var(--border-dark);
+      border-radius: 3px;
+      padding: 4px 9px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #e2e8f0;
+    }
+
+    button.active-pill {
+      background: #dbeafe;
+      border-color: #1d4ed8;
+      color: #1e3a8a;
+    }
+
+    button.primary {
+      background: #1d4ed8;
+      border-color: #1e40af;
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: #1e40af;
+    }
+
+    button.submit-cta {
+      background: #15803d;
+      border: 2px solid #14532d;
+      color: #ffffff;
+      font-weight: 700;
+      padding: 6px 13px;
+      font-size: 13px;
+      box-shadow: 0 2px 4px rgba(20, 83, 45, 0.25);
+    }
+
+    button.submit-cta:hover {
+      background: #166534;
+    }
+
+    .stats-box {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 4px 8px;
+    }
+
+    /* Stavový řádek */
+    .status-bar {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      font-size: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Hlavní pracovní oblast po kliknutí na Vyšetřit */
+    .main-area {
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .main-area.active {
+      display: flex;
+    }
+
+    /* Stručný přehled případu v pracovním okně */
+    .case-summary-bar {
+      background: var(--bg-strip);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 8px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .case-summary-text {
+      font-size: 12px;
+    }
+
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+    }
+
+    .legend-chip.ref {
+      background: var(--ref-label-bg);
+      border-color: var(--ref-label-border);
+      color: var(--ref-label-text);
+    }
+
+    .legend-chip.pat {
+      background: var(--pat-label-bg);
+      border-color: var(--pat-label-border);
+      color: var(--pat-label-text);
+    }
+
+    /* Rozložení: vlevo BioEdit prohlížeč, vpravo zaškrtávací panel rozhodnutí */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.8fr) minmax(295px, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+
+    .box {
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: #ffffff;
+    }
+
+    .box-header {
+      background: var(--bg-strip);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 10px;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .box-body {
+      padding: 10px;
+    }
+
+    /* Lišta pro zoom, posun a skok na rozdíly */
+    .seq-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .seq-controls-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    /* Posuvný kontejner sekvencí a chromatogramu */
+    .bioedit-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      background: #ffffff;
+    }
+
+    .bioedit-sheet {
+      display: inline-block;
+      min-width: 100%;
+      font-family: var(--mono);
+    }
+
+    .bio-row {
+      display: flex;
+      align-items: stretch;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .bio-row:last-child {
+      border-bottom: none;
+    }
+
+    .bio-row.row-ref {
+      background: var(--ref-row-tint);
+    }
+
+    .bio-row.row-pat {
+      background: var(--pat-row-tint);
+    }
+
+    .bio-label {
+      position: sticky;
+      left: 0;
+      z-index: 3;
+      width: 148px;
+      min-width: 148px;
+      background: #f8fafc;
+      border-right: 1px solid var(--border);
+      padding: 4px 7px;
+      font-family: var(--sans);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+    }
+
+    .bio-label.label-ref {
+      background: var(--ref-label-bg);
+      border-right: 3px solid var(--ref-label-border);
+      color: var(--ref-label-text);
+    }
+
+    .bio-label.label-pat {
+      background: var(--pat-label-bg);
+      border-right: 3px solid var(--pat-label-border);
+      color: var(--pat-label-text);
+    }
+
+    .bio-cells {
+      display: flex;
+      align-items: stretch;
+    }
+
+    .cell {
+      width: var(--w, 26px);
+      min-width: var(--w, 26px);
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--fs, 14px);
+      font-weight: 700;
+      cursor: pointer;
+      position: relative;
+      user-select: none;
+    }
+
+    .cell:hover {
+      background: rgba(29, 78, 216, 0.09);
+    }
+
+    .ruler-cell {
+      height: 18px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: default;
+    }
+
+    .ruler-cell:hover {
+      background: transparent;
+    }
+
+    .cell.selected {
+      outline: 2px solid #1d4ed8;
+      outline-offset: -2px;
+      z-index: 2;
+    }
+
+    .cell.marked::after {
+      content: "•";
+      position: absolute;
+      top: -5px;
+      right: 1px;
+      font-size: 13px;
+      color: #d97706;
+    }
+
+    .cell.diff-underline {
+      border-bottom: 2px solid #dc2626;
+    }
+
+    /* Barvy písmen */
+    .b-A { color: var(--c-a); }
+    .b-C { color: var(--c-c); }
+    .b-G { color: var(--c-g); }
+    .b-T { color: var(--c-t); }
+    .b-IUPAC { color: var(--c-iupac); }
+    .b-GAP { color: #64748b; background: #f1f5f9; }
+
+    /* Řádky kodonů a AMK */
+    .codon-box {
+      width: calc(var(--w, 26px) * 3);
+      min-width: calc(var(--w, 26px) * 3);
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(var(--fs, 14px) - 2px);
+      font-weight: 700;
+      border-right: 1px solid #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .codon-ref-0 { background: rgba(224, 242, 254, 0.45); color: #0c4a6e; }
+    .codon-ref-1 { background: rgba(224, 242, 254, 0.8); color: #0369a1; }
+
+    .codon-pat-0 { background: rgba(255, 237, 213, 0.45); color: #7c2d12; }
+    .codon-pat-1 { background: rgba(255, 237, 213, 0.85); color: #9a3412; }
+    .codon-mut { background: #fef08a; color: #854d0e; }
+    .codon-stop { background: #fecaca; color: #991b1b; }
+
+    /* Chromatogram */
+    .chrom-holder {
+      height: 128px;
+      background: var(--pat-row-tint);
+      position: relative;
+    }
+
+    .chrom-legend {
+      font-family: var(--mono);
+      font-size: 11px;
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Pravý panel: zaškrtávací volby */
+    .inspector-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .kv-item {
+      border-radius: 3px;
+      padding: 5px 7px;
+      border: 1px solid var(--border);
+    }
+
+    .kv-item.kv-ref {
+      background: var(--ref-row-tint);
+      border-color: #bae6fd;
+      border-left: 3px solid var(--ref-label-border);
+    }
+
+    .kv-item.kv-pat {
+      background: var(--pat-row-tint);
+      border-color: #fed7aa;
+      border-left: 3px solid var(--pat-label-border);
+    }
+
+    .kv-label {
+      font-size: 10px;
+      font-weight: 700;
+      display: block;
+      margin-bottom: 1px;
+    }
+
+    .kv-ref .kv-label { color: var(--ref-label-text); }
+    .kv-pat .kv-label { color: var(--pat-label-text); }
+
+    .kv-val {
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+
+    .check-group {
+      border: 1px solid #dbe2ea;
+      background: #f8fafc;
+      border-radius: 3px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .check-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .check-option {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-option input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+      accent-color: #1d4ed8;
+    }
+
+    .marked-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 165px;
+      overflow-y: auto;
+    }
+
+    .marked-btn {
+      width: 100%;
+      text-align: left;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 5px 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .marked-btn.current {
+      border-color: #1d4ed8;
+      background: #eff6ff;
+    }
+
+    /* Sklápěcí panel vlastních sekvencí */
+    .custom-body {
+      display: none;
+    }
+
+    .custom-body.open {
+      display: block;
+    }
+
+    .custom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .field-label-ref {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ref-label-text);
+      background: var(--ref-label-bg);
+      padding: 2px 6px;
+      border-radius: 2px;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+
+    .field-label-pat {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--pat-label-text);
+      background: var(--pat-label-bg);
+      padding: 2px 6px;
+      border-radius: 2px;
+      display: inline-block;
+      margin-bottom: 4px;
+    }
+
+    textarea {
+      width: 100%;
+      font-family: var(--mono);
+      padding: 6px;
+    }
+
+    .window {
+      max-width: 1360px;
+      margin: 0 auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dark);
+      border-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100vh - 12px);
+    }
+
+    /* Horní panel nástrojů v stylu BioEdit */
+    .toolbar {
+      background: var(--bg-strip);
+      border-bottom: 1px solid var(--border);
+      padding: 5px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    /* Stavový řádek */
+    .status-bar {
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      padding: 4px 10px;
+      font-size: 11px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Hlavní pracovní oblast po kliknutí na Vyšetřit */
+    .main-area {
+      padding: 8px 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .main-area.active {
+      display: flex;
+    }
+    /* Rozložení: nahoře chromatogram na celou šířku, pod ním rozhodnutí o pozici */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .box {
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .box-header {
+      background: var(--bg-strip);
+      border-bottom: 1px solid var(--border);
+      padding: 5px 10px;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .box-body {
+      padding: 8px 10px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .cell {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 23px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--fs, 14px);
+      font-weight: 700;
+      cursor: pointer;
+      position: relative;
+      user-select: none;
+    }
+    .ruler-cell {
+      height: 16px;
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: default;
+    }
+    /* Řádky kodonů a AMK */
+    .codon-box {
+      flex: 3 1 0;
+      min-width: 0;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(var(--fs, 14px) - 1px);
+      font-weight: 700;
+      border-right: 1px solid #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      cursor: pointer;
+      letter-spacing: -0.2px;
+    }
+    /* Chromatogram */
+    .chrom-holder {
+      height: 122px;
+      background: var(--pat-row-tint);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .chrom-legend {
+      font-family: var(--mono);
+      font-size: 11px;
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Spodní panel: horizontální rozvržení zaškrtávacích voleb pod chromatogramem */
+    .inspector-stack {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(165px, 0.75fr) minmax(310px, 1.5fr) minmax(220px, 1fr);
+      gap: 10px;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .inspector-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+    }
+
+    .var-options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 10px;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .kv-item {
+      border-radius: 3px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+    }
+    .check-group {
+      border: 1px solid #dbe2ea;
+      background: #f8fafc;
+      border-radius: 3px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .check-group-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .check-option {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-option input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+      accent-color: #1d4ed8;
+    }
+
+    .marked-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 105px;
+      overflow-y: auto;
+    }
+
+    .marked-btn {
+      width: 100%;
+      text-align: left;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 3px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .tag-ref {
+      background: var(--ref-label-bg);
+      color: var(--ref-label-text);
+      border: 1px solid #7dd3fc;
+      padding: 1px 5px;
+      border-radius: 2px;
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+
+    .tag-pat {
+      background: var(--pat-label-bg);
+      color: var(--pat-label-text);
+      border: 1px solid #fdba74;
+      padding: 1px 5px;
+      border-radius: 2px;
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+
+    /* Modální okna (popis případu a výsledek) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 640px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      border: 2px solid var(--border-dark);
+      border-radius: 4px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      background: var(--bg-strip);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .modal-body {
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .modal-line {
+      padding: 6px 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 3px;
+    }
+
+    .eval-row {
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 7px 9px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .eval-row.ok {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+
+    .eval-row.bad {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+
+    .modal-footer {
+      background: var(--bg-strip);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    @media (max-width: 900px) {
+      .inspector-stack {
+        grid-template-columns: 1fr;
+      }
+      .var-options-grid {
+        grid-template-columns: 1fr;
+      }
+      .custom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="window">
+    <!-- Horní panel nástrojů -->
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span class="app-name">CSI MUNI: Variant Hunt</span>
+
+        <div class="toolbar-group">
+          <span class="toolbar-label">Režim:</span>
+          <button type="button" id="modeStdBtn" class="active-pill">Standardní režim</button>
+          <button type="button" id="modeAdvBtn">Pokročilý režim</button>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="toolbar-label">Obtížnost:</span>
+          <button type="button" id="diff1Btn" class="active-pill">1</button>
+          <button type="button" id="diff2Btn">2</button>
+          <button type="button" id="diff3Btn">3</button>
+        </div>
+
+        <button type="button" id="newCaseBtn">Nový případ</button>
+        <button type="button" id="showBriefBtn">Popis případu</button>
+      </div>
+
+      <div class="toolbar-right">
+        <div class="stats-box">
+          Skóre: <strong id="scoreVal">0</strong> |
+          Úspěšnost: <strong id="accVal">0 %</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hlavní pracovní plocha po kliknutí na Vyšetřit -->
+    <div id="mainArea" class="main-area">
+      <div class="case-summary-bar">
+        <div id="caseSummaryCompact" class="case-summary-text"></div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span class="legend-chip ref">Reference (WT)</span>
+          <span class="legend-chip pat">Pacient</span>
+          <button type="button" id="reopenBriefBtn">Zobrazit popis případu</button>
+          <button type="button" id="submitCaseInlineBtn" class="submit-cta">Odevzdat případ</button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <!-- Horní panel na celou šířku: sekvence + WT/Pacient kodony a AMK + chromatogram -->
+        <div class="box">
+          <div class="box-header">
+            <span id="caseCodeTop">CSI MUNI: Variant Hunt</span>
+            <span class="chrom-legend">
+              <span class="b-A">A</span>
+              <span class="b-C">C</span>
+              <span class="b-G">G</span>
+              <span class="b-T">T</span>
+              <span class="b-IUPAC">IUPAC</span>
+            </span>
+          </div>
+
+          <div class="box-body">
+            <div class="seq-controls">
+              <div class="seq-controls-group">
+                <span>Zoom:</span>
+                <button type="button" id="zoomOutBtn">-</button>
+                <span id="zoomVal" class="stats-box" style="padding:2px 6px;">100 %</span>
+                <button type="button" id="zoomInBtn">+</button>
+              </div>
+
+              <div class="seq-controls-group">
+                <span>Posun:</span>
+                <button type="button" id="shiftLeftBtn">&lt;&lt;</button>
+                <button type="button" id="shiftRightBtn">&gt;&gt;</button>
+                <span style="margin-left:4px;">Rozdíly:</span>
+                <button type="button" id="prevDiffBtn">&lt; Předchozí</button>
+                <span id="diffCounter" class="stats-box" style="padding:2px 6px;">0/0</span>
+                <button type="button" id="nextDiffBtn">Další &gt;</button>
+              </div>
+            </div>
+
+            <div id="bioScroll" class="bioedit-scroll">
+              <div id="bioSheet" class="bioedit-sheet">
+                <div class="bio-row">
+                  <div class="bio-label">POZICE</div>
+                  <div id="rulerRow" class="bio-cells"></div>
+                </div>
+                <div class="bio-row row-ref">
+                  <div class="bio-label label-ref">REFERENCE (WT)</div>
+                  <div id="refRow" class="bio-cells"></div>
+                </div>
+                <div class="bio-row row-ref">
+                  <div class="bio-label label-ref">WT KODON / AMK</div>
+                  <div id="wtCodonRow" class="bio-cells"></div>
+                </div>
+                <div class="bio-row row-pat">
+                  <div class="bio-label label-pat">PACIENT</div>
+                  <div id="patRow" class="bio-cells"></div>
+                </div>
+                <div class="bio-row row-pat">
+                  <div class="bio-label label-pat">PACIENT KODON / AMK</div>
+                  <div id="patCodonRow" class="bio-cells"></div>
+                </div>
+                <div class="bio-row row-pat">
+                  <div class="bio-label label-pat">CHROMATOGRAM</div>
+                  <div id="chromRow" class="bio-cells chrom-holder"></div>
+                </div>
+                <div class="bio-row row-pat">
+                  <div class="bio-label label-pat">PACIENT mRNA</div>
+                  <div id="mrnaRow" class="bio-cells"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Spodní panel pod chromatogramem: zaškrtávací rozhodování o pozici -->
+        <div class="box">
+          <div class="box-header">
+            <span>Rozhodnutí o pozici — <strong id="posTitle">Pozice #1</strong></span>
+            <span id="decisionHintMsg" style="font-weight:400; color:var(--text-muted); font-size:11px;"></span>
+            <span id="markedCount">Označeno: 0</span>
+          </div>
+
+          <div class="box-body inspector-stack">
+            <!-- Sloupec 1: Porovnání Reference (WT) a Pacienta -->
+            <div class="inspector-col">
+              <div class="kv-grid">
+                <div class="kv-item kv-ref">
+                  <span class="kv-label">Reference (WT) báze</span>
+                  <span id="kvWtBase" class="kv-val">-</span>
+                </div>
+                <div class="kv-item kv-pat">
+                  <span class="kv-label">Pacient báze</span>
+                  <span id="kvPatBase" class="kv-val">-</span>
+                </div>
+                <div class="kv-item kv-ref">
+                  <span class="kv-label">WT kodon → AMK</span>
+                  <span id="kvWtCodon" class="kv-val">-</span>
+                </div>
+                <div class="kv-item kv-pat">
+                  <span class="kv-label">Pacient kodon → AMK</span>
+                  <span id="kvPatCodon" class="kv-val">-</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sloupec 2: Variant nebo Artefakt -->
+            <div class="check-group">
+              <div class="check-group-title">1. Variant nebo Artefakt</div>
+              <label class="check-option">
+                <input type="checkbox" id="chkKindVariant" />
+                <span>Variant</span>
+              </label>
+              <label class="check-option">
+                <input type="checkbox" id="chkKindArtifact" />
+                <span>Artefakt</span>
+              </label>
+            </div>
+
+            <!-- Sloupec 3: Typ varianty + tlačítka uložení -->
+            <div class="inspector-col">
+              <div id="varChecksGroup" class="check-group">
+                <div class="check-group-title">2. Typ varianty</div>
+                <div class="var-options-grid">
+                  <label class="check-option">
+                    <input type="checkbox" class="var-type-chk" value="synonymous" />
+                    <span>Synonymní / tichý</span>
+                  </label>
+                  <label class="check-option">
+                    <input type="checkbox" class="var-type-chk" value="missense" />
+                    <span>Missense</span>
+                  </label>
+                  <label class="check-option">
+                    <input type="checkbox" class="var-type-chk" value="nonsense" />
+                    <span>Nonsense</span>
+                  </label>
+                  <label class="check-option">
+                    <input type="checkbox" class="var-type-chk" value="frameshift_ins" />
+                    <span>Frameshift inzercia</span>
+                  </label>
+                  <label class="check-option">
+                    <input type="checkbox" class="var-type-chk" value="frameshift_del" />
+                    <span>Frameshift delécia</span>
+                  </label>
+                  <label class="check-option">
+                    <input type="checkbox" class="var-type-chk" value="heterozygous" />
+                    <span>Heterozygotní variant</span>
+                  </label>
+                </div>
+              </div>
+
+              <div style="display:flex; gap:6px;">
+                <button type="button" id="saveBtn" class="primary" style="flex:1;">Uložit rozhodnutí</button>
+                <button type="button" id="unmarkBtn">Odstranit</button>
+              </div>
+            </div>
+
+            <!-- Sloupec 4: Označené pozice -->
+            <div class="check-group" style="background:#ffffff;">
+              <div class="check-group-title">Označené pozice (kliknutím opravíte)</div>
+              <div id="markedList" class="marked-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sklápěcí panel: Vlastní sekvence / testování -->
+      <div class="box">
+        <div class="box-header">
+          <span>Vlastní sekvence / testování</span>
+          <button type="button" id="toggleCustomBtn">Rozbalit</button>
+        </div>
+        <div id="customBody" class="box-body custom-body">
+          <div class="custom-grid">
+            <div class="field-block">
+              <label for="customRef" class="field-label-ref">Reference (WT) sekvence</label>
+              <textarea id="customRef">ATGGCTCTGAAAGTTCTGCTGACCGCTGGTGCTACCATTGTGGCTCTG</textarea>
+            </div>
+            <div class="field-block">
+              <label for="customPat" class="field-label-pat">Pacient sekvence</label>
+              <textarea id="customPat">ATGGCTCTGAAAGTTCTGCTGACCGCTGRTGCTACCATTGTGGCTCTG</textarea>
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <button type="button" id="loadCustomBtn" class="primary">Načíst vlastní sekvence</button>
+            <button type="button" id="sampleHetBtn">Ukázka: Heterozygotní (R)</button>
+            <button type="button" id="sampleDelBtn">Ukázka: Frameshift delécia (-)</button>
+            <button type="button" id="sampleStopBtn">Ukázka: Nonsense (STOP)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modální okno s popisem případu (zobrazí se vždy na začátku případu) -->
+  <div id="briefModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="modalTitle">Popis případu</span>
+        <span id="modalCode" style="font-family:var(--mono); font-size:12px;"></span>
+      </div>
+      <div class="modal-body">
+        <div class="modal-line"><strong>Věk a pohlaví:</strong> <span id="bDemo"></span></div>
+        <div class="modal-line"><strong>Klinické příznaky:</strong> <span id="bSymp"></span></div>
+        <div class="modal-line"><strong>Rodinná anamnéza:</strong> <span id="bFam"></span></div>
+        <div class="modal-line"><strong>Podezření na genetické onemocnění:</strong> <span id="bSus"></span></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="investigateBtn" class="primary">Vyšetřit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Výsledkové modální okno po odevzdání případu -->
+  <div id="resultModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resultModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="resultModalTitle">Výsledek vyšetření případu</span>
+        <span id="resultModalCode" style="font-family:var(--mono); font-size:12px;"></span>
+      </div>
+      <div id="resultModalBody" class="modal-body">
+        <div id="resultSummaryLine" class="modal-line" style="font-weight:700;"></div>
+        <div id="evalList" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="closeResultBtn">Zavřít</button>
+        <button type="button" id="nextCaseAfterResultBtn" class="primary">Nový případ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =======================================================================
+         GENETICKÝ KÓD, IUPAC A POPISKY V ČEŠTINĚ
+         ======================================================================= */
+      const CODON_MAP = {
+        UUU: "Phe", UUC: "Phe", UUA: "Leu", UUG: "Leu",
+        CUU: "Leu", CUC: "Leu", CUA: "Leu", CUG: "Leu",
+        AUU: "Ile", AUC: "Ile", AUA: "Ile", AUG: "Met",
+        GUU: "Val", GUC: "Val", GUA: "Val", GUG: "Val",
+        UCU: "Ser", UCC: "Ser", UCA: "Ser", UCG: "Ser",
+        CCU: "Pro", CCC: "Pro", CCA: "Pro", CCG: "Pro",
+        ACU: "Thr", ACC: "Thr", ACA: "Thr", ACG: "Thr",
+        GCU: "Ala", GCC: "Ala", GCA: "Ala", GCG: "Ala",
+        UAU: "Tyr", UAC: "Tyr", UAA: "STOP", UAG: "STOP",
+        CAU: "His", CAC: "His", CAA: "Gln", CAG: "Gln",
+        AAU: "Asn", AAC: "Asn", AAA: "Lys", AAG: "Lys",
+        GAU: "Asp", GAC: "Asp", GAA: "Glu", GAG: "Glu",
+        UGU: "Cys", UGC: "Cys", UGA: "STOP", UGG: "Trp",
+        CGU: "Arg", CGC: "Arg", CGA: "Arg", CGG: "Arg",
+        AGU: "Ser", AGC: "Ser", AGA: "Arg", AGG: "Arg",
+        GGU: "Gly", GGC: "Gly", GGA: "Gly", GGG: "Gly"
+      };
+
+      const IUPAC_PAIRS = {
+        W: ["A", "T"],
+        R: ["A", "G"],
+        K: ["G", "T"],
+        S: ["G", "C"],
+        Y: ["C", "T"],
+        M: ["A", "C"],
+        N: ["A", "C", "G", "T"]
+      };
+
+      const CHROM_COLORS = {
+        A: "#15803d",
+        C: "#1d4ed8",
+        G: "#111827",
+        T: "#dc2626"
+      };
+
+      const VAR_LABELS = {
+        synonymous: "Synonymní / tichý",
+        missense: "Missense",
+        nonsense: "Nonsense",
+        frameshift_ins: "Frameshift inzercia",
+        frameshift_del: "Frameshift delécia",
+        heterozygous: "Heterozygotní variant"
+      };
+
+      const ART_LABELS = {
+        noise: "Artefakt",
+        speck: "Artefakt"
+      };
+
+      const CASES = [
+        {
+          code: "CS-201",
+          demo: "4týdenní chlapec",
+          symp: "Laktátová acidóza a svalová hypotonie.",
+          fam: "Bez známé zátěže v rodině.",
+          sus: "Porucha pyruvátdehydrogenázy",
+          ref: "ATGGCTCTGAAAGTTCTGCTGACCGCTGGTGCTACCATTGTGGCTCTG"
+        },
+        {
+          code: "CS-202",
+          demo: "11letá dívka",
+          symp: "Opakované záněty dýchacích cest.",
+          fam: "Sestřenice má respirační potíže.",
+          sus: "Cystická fibróza",
+          ref: "ATGATCTTCGGTGTTTCCTACGACGAATACCGGTACCGTTCTCTGAAG"
+        },
+        {
+          code: "CS-203",
+          demo: "16letý chlapec",
+          symp: "Zvýšená kreatinkináza a svalová únava.",
+          fam: "Matka uvádí mírnou slabost.",
+          sus: "Svalová dystrofie",
+          ref: "ATGGACGATTACCTGAGCGCTCTGCTGGAAGGTAAAGTTCTGTGGTCT"
+        },
+        {
+          code: "CS-204",
+          demo: "2měsíční chlapec",
+          symp: "Opožděný psychomotorický vývoj a neklid.",
+          fam: "Vzdálený příbuzný s metabolickou poruchou.",
+          sus: "Fenylketonurie",
+          ref: "ATGTTCTCTCTGGCTTACGGTCTGACCAAAGCTCTGTTCGCTACCGCT"
+        },
+        {
+          code: "CS-205",
+          demo: "22letá žena",
+          symp: "Palpitace a krátké mdloby při zátěži.",
+          fam: "Otec měl srdeční arytmii.",
+          sus: "Syndrom dlouhého QT",
+          ref: "ATGAAGCTGATCGTTGCTCTGCTGACCGTTTCCGGTTGGTCTCTGAAA"
+        }
+      ];
+
+      /* =======================================================================
+         STAV APLIKACE
+         ======================================================================= */
+      const state = {
+        mode: "standard",
+        difficulty: 1,
+        score: 0,
+        completed: 0,
+        perfect: 0,
+        hints: 0,
+        zoom: 1,
+        selectedPos: 0,
+        submitted: false,
+        caseData: null,
+        marks: {}
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function dnaToMrnaChar(ch) {
+        const u = (ch || "").toUpperCase();
+        if (u === "T") return "U";
+        if (u === "-") return "-";
+        if (IUPAC_PAIRS[u]) {
+          return IUPAC_PAIRS[u].map(x => (x === "T" ? "U" : x)).join("/");
+        }
+        return u;
+      }
+
+      /* Překlad sekvence na mRNA, kodony a aminokyseliny (AMK) */
+      function translateSeq(seq) {
+        const mrna = [];
+        const posToCodon = [];
+        let validBases = 0;
+
+        for (let i = 0; i < seq.length; i++) {
+          const b = seq[i].toUpperCase();
+          if (b === "-") {
+            mrna.push("-");
+            posToCodon.push(Math.floor(Math.max(0, validBases - 1) / 3));
+          } else {
+            mrna.push(b === "T" ? "U" : b);
+            posToCodon.push(Math.floor(validBases / 3));
+            validBases++;
+          }
+        }
+
+        const clean = mrna.filter(x => x !== "-").join("");
+        const codons = [];
+        for (let c = 0; c < Math.floor(clean.length / 3); c++) {
+          const tr = clean.slice(c * 3, c * 3 + 3);
+          let aa = CODON_MAP[tr] || "?";
+          if (aa === "?" && tr.length === 3) {
+            const set0 = IUPAC_PAIRS[tr[0]] ? IUPAC_PAIRS[tr[0]].map(x => (x === "T" ? "U" : x)) : [tr[0]];
+            const set1 = IUPAC_PAIRS[tr[1]] ? IUPAC_PAIRS[tr[1]].map(x => (x === "T" ? "U" : x)) : [tr[1]];
+            const set2 = IUPAC_PAIRS[tr[2]] ? IUPAC_PAIRS[tr[2]].map(x => (x === "T" ? "U" : x)) : [tr[2]];
+            const found = new Set();
+            for (const a of set0) {
+              for (const b of set1) {
+                for (const d of set2) {
+                  if (CODON_MAP[a + b + d]) found.add(CODON_MAP[a + b + d]);
+                }
+              }
+            }
+            if (found.size > 0) aa = Array.from(found).join("/");
+          }
+          codons.push({ index: c, triplet: tr, aa, isStop: aa === "STOP" });
+        }
+
+        return { mrna, posToCodon, codons };
+      }
+
+      /* Molekulární důsledek zobrazený až ve výsledkovém modálním okně */
+      function describeMolecularEffect(target, caseData) {
+        if (target.kind === "artifact") {
+          return "Artefakt – nemění biologickou sekvenci proteinu.";
+        }
+        if (target.variantType === "synonymous") {
+          return "Nezměněná aminokyselina (synonymní / tichá změna kodonu) – protein zůstává nezměněn.";
+        }
+        if (target.variantType === "missense") {
+          return "Změna aminokyseliny v kodonu – může ovlivnit skládání nebo funkci proteinu.";
+        }
+        if (target.variantType === "nonsense") {
+          return "Vznik předčasného STOP kodonu – zkrácený proteinový řetězec.";
+        }
+        if (target.variantType === "frameshift_del") {
+          return "Posun čtecího rámce (-1 báze) – změna následujících kodonů a řetězce AMK.";
+        }
+        if (target.variantType === "frameshift_ins") {
+          return "Posun čtecího rámce (+1 báze) – změna následujících kodonů a řetězce AMK.";
+        }
+        if (target.variantType === "heterozygous") {
+          return `Heterozygotní překryv dvou alel na pozici #${target.pos + 1} (${caseData.patient[target.pos]}).`;
+        }
+        return "Změna v sekvenci s možným molekulárním dopadem.";
+      }
+
+      function altBase(orig) {
+        const opts = ["A", "C", "G", "T"].filter(x => x !== orig);
+        return opts[Math.floor(Math.random() * opts.length)];
+      }
+
+      function iupacForPair(b1, b2) {
+        const key = [b1, b2].sort().join("");
+        const map = { AT: "W", AG: "R", GT: "K", CG: "S", CT: "Y", AC: "M" };
+        return map[key] || "N";
+      }
+
+      /* Generování jednoho případu (48 bp, max 1–2 artefakty) */
+      function buildCase() {
+        const tpl = CASES[Math.floor(Math.random() * CASES.length)];
+        const ref = tpl.ref.slice(0, 48);
+        const pat = ref.split("");
+        const targets = [];
+        const blocked = new Set();
+
+        const freeAt = (p) => {
+          if (p < 6 || p > ref.length - 5) return false;
+          for (let k = p - 2; k <= p + 2; k++) {
+            if (blocked.has(k)) return false;
+          }
+          return true;
+        };
+
+        const blockAt = (p) => {
+          for (let k = p - 2; k <= p + 2; k++) blocked.add(k);
+        };
+
+        if (state.mode === "standard") {
+          const count = state.difficulty <= 2 ? 1 : 2;
+          const desired = ["missense", "nonsense", "synonymous"];
+          for (let i = 0; i < count; i++) {
+            for (let attempt = 0; attempt < 35; attempt++) {
+              const p = Math.floor(Math.random() * 10) * 3 + Math.floor(Math.random() * 3);
+              if (!freeAt(p)) continue;
+              const ab = altBase(ref[p]);
+              const testPat = pat.slice();
+              testPat[p] = ab;
+              const rTr = translateSeq(ref);
+              const pTr = translateSeq(testPat.join(""));
+              const cIdx = Math.floor(p / 3);
+              if (!rTr.codons[cIdx] || !pTr.codons[cIdx]) continue;
+
+              const rAa = rTr.codons[cIdx].aa;
+              const pAa = pTr.codons[cIdx].aa;
+              let vType = null;
+              if (pAa === "STOP" && rAa !== "STOP") vType = "nonsense";
+              else if (pAa === rAa && rAa !== "STOP") vType = "synonymous";
+              else if (pAa !== rAa && pAa !== "STOP") vType = "missense";
+
+              if (vType && (attempt > 15 || vType === desired[(i + attempt) % desired.length])) {
+                pat[p] = ab;
+                blockAt(p);
+                targets.push({
+                  pos: p,
+                  kind: "variant",
+                  variantType: vType,
+                  artifactType: null,
+                  info: `Pozice #${p + 1}: ${VAR_LABELS[vType]} (Reference ${rTr.codons[cIdx].aa} → Pacient ${pTr.codons[cIdx].aa}).`
+                });
+                break;
+              }
+            }
+          }
+        } else {
+          const advCount = state.difficulty === 1 ? 2 : 3;
+          const types = ["frameshift_del", "heterozygous", "nonsense"];
+          for (let i = 0; i < advCount; i++) {
+            const pick = types[(i + state.difficulty) % types.length];
+            for (let attempt = 0; attempt < 35; attempt++) {
+              const p = 9 + Math.floor(Math.random() * 21);
+              if (!freeAt(p)) continue;
+              if (pick === "frameshift_del") {
+                pat[p] = "-";
+                blockAt(p);
+                targets.push({
+                  pos: p,
+                  kind: "variant",
+                  variantType: "frameshift_del",
+                  artifactType: null,
+                  info: `Pozice #${p + 1}: Frameshift delécia (posun čtecího rámce).`
+                });
+                break;
+              } else if (pick === "heterozygous") {
+                const b2 = altBase(ref[p]);
+                pat[p] = iupacForPair(ref[p], b2);
+                blockAt(p);
+                targets.push({
+                  pos: p,
+                  kind: "variant",
+                  variantType: "heterozygous",
+                  artifactType: null,
+                  info: `Pozice #${p + 1}: Heterozygotní variant (${pat[p]}).`
+                });
+                break;
+              } else {
+                pat[p] = altBase(ref[p]);
+                blockAt(p);
+                targets.push({
+                  pos: p,
+                  kind: "variant",
+                  variantType: "nonsense",
+                  artifactType: null,
+                  info: `Pozice #${p + 1}: Nonsense (předčasný STOP kodon).`
+                });
+                break;
+              }
+            }
+          }
+        }
+
+        // V jednodušších režimech (standardní režim a obtížnost 1–2) vždy jen 1 šum/artefakt, jinak max 2
+        const artCount = (state.mode === "standard" && state.difficulty <= 2) ? 1 : (state.difficulty === 1 ? 1 : 2);
+        const artPool = ["noise", "speck"];
+        for (let a = 0; a < artCount; a++) {
+          for (let attempt = 0; attempt < 30; attempt++) {
+            const p = 6 + Math.floor(Math.random() * (ref.length - 10));
+            if (!freeAt(p)) continue;
+            const artType = artPool[(a + attempt) % artPool.length];
+            if (artType === "speck" && attempt % 2 === 0) {
+              pat[p] = "N";
+            }
+            blockAt(p);
+            targets.push({
+              pos: p,
+              kind: "artifact",
+              variantType: null,
+              artifactType: artType,
+              info: `Pozice #${p + 1}: Artefakt (${ART_LABELS[artType]}).`
+            });
+            break;
+          }
+        }
+
+        targets.sort((a, b) => a.pos - b.pos);
+
+        return {
+          code: tpl.code,
+          demo: tpl.demo,
+          symp: tpl.symp,
+          fam: tpl.fam,
+          sus: tpl.sus,
+          ref,
+          patient: pat.join(""),
+          targets
+        };
+      }
+
+      /* =======================================================================
+         MODÁLNÍ OKNA A ŽIVOTNÍ CYKLUS HRY
+         ======================================================================= */
+      function openBriefModal() {
+        const d = state.caseData;
+        if (!d) return;
+        $("modalCode").textContent = d.code;
+        $("bDemo").textContent = d.demo;
+        $("bSymp").textContent = d.symp;
+        $("bFam").textContent = d.fam;
+        $("bSus").textContent = d.sus;
+        $("briefModal").classList.add("open");
+      }
+
+      function closeBriefModalAndInvestigate() {
+        $("briefModal").classList.remove("open");
+        $("mainArea").classList.add("active");
+        $("caseSummaryCompact").textContent =
+          `${state.caseData.code} | ${state.caseData.demo} | Příznaky: ${state.caseData.symp} | Podezření: ${state.caseData.sus}`;
+        $("decisionHintMsg").textContent = "Porovnejte kodony a AMK Reference (WT) a Pacienta, zaškrtněte rozhodnutí a uložte ho.";
+        renderAll();
+      }
+
+      function syncToolbarButtons() {
+        $("modeStdBtn").classList.toggle("active-pill", state.mode === "standard");
+        $("modeAdvBtn").classList.toggle("active-pill", state.mode === "advanced");
+        $("diff1Btn").classList.toggle("active-pill", state.difficulty === 1);
+        $("diff2Btn").classList.toggle("active-pill", state.difficulty === 2);
+        $("diff3Btn").classList.toggle("active-pill", state.difficulty === 3);
+      }
+
+      function startNewCase() {
+        state.submitted = false;
+        state.marks = {};
+        state.selectedPos = 0;
+        state.caseData = buildCase();
+        syncToolbarButtons();
+        $("mainArea").classList.remove("active");
+        $("resultModal").classList.remove("open");
+        $("caseCodeTop").textContent =
+          `Případ: ${state.caseData.code} (${state.mode === "standard" ? "Standardní režim" : "Pokročilý režim"}, obtížnost ${state.difficulty})`;
+        $("decisionHintMsg").textContent = "";
+        openBriefModal();
+      }
+
+      function getDiffs() {
+        const d = state.caseData;
+        if (!d) return [];
+        const list = [];
+        for (let i = 0; i < d.ref.length; i++) {
+          if (d.patient[i] !== d.ref[i] || d.targets.some(t => t.pos === i)) {
+            list.push(i);
+          }
+        }
+        return list;
+      }
+
+      function baseClass(ch) {
+        if (ch === "-") return "b-GAP";
+        if (CHROM_COLORS[ch]) return `b-${ch}`;
+        return "b-IUPAC";
+      }
+
+      /* =======================================================================
+         VYKRESLOVÁNÍ SEKVENCÍ A CHROMATOGRAMU
+         ======================================================================= */
+      function renderAll() {
+        const d = state.caseData;
+        if (!d) return;
+
+        const fs = Math.max(11, Math.round(14 * state.zoom));
+        $("bioSheet").style.setProperty("--fs", `${fs}px`);
+        $("zoomVal").textContent = `${Math.round(state.zoom * 100)} %`;
+
+        const diffs = getDiffs();
+        const curDiffPos = diffs.indexOf(state.selectedPos);
+        $("diffCounter").textContent = diffs.length ? `${curDiffPos >= 0 ? curDiffPos + 1 : 0}/${diffs.length}` : "0/0";
+
+        const refTr = translateSeq(d.ref);
+        const patTr = translateSeq(d.patient);
+
+        $("rulerRow").innerHTML = "";
+        $("refRow").innerHTML = "";
+        $("patRow").innerHTML = "";
+        $("mrnaRow").innerHTML = "";
+
+        for (let i = 0; i < d.ref.length; i++) {
+          const rCell = document.createElement("div");
+          rCell.className = "cell ruler-cell";
+          rCell.textContent = (i + 1) % 3 === 1 ? String(i + 1) : ((i + 1) % 6 === 0 ? String(i + 1) : "");
+          $("rulerRow").appendChild(rCell);
+
+          const refCell = document.createElement("div");
+          refCell.className = `cell ${baseClass(d.ref[i])} ${i === state.selectedPos ? "selected" : ""} ${state.marks[i] ? "marked" : ""}`;
+          refCell.textContent = d.ref[i];
+          refCell.onclick = () => selectPos(i);
+          $("refRow").appendChild(refCell);
+
+          const patCell = document.createElement("div");
+          patCell.className = `cell ${baseClass(d.patient[i])} ${d.patient[i] !== d.ref[i] ? "diff-underline" : ""} ${i === state.selectedPos ? "selected" : ""} ${state.marks[i] ? "marked" : ""}`;
+          patCell.textContent = d.patient[i];
+          patCell.onclick = () => selectPos(i);
+          $("patRow").appendChild(patCell);
+
+          const mCell = document.createElement("div");
+          mCell.className = `cell ${i === state.selectedPos ? "selected" : ""}`;
+          mCell.style.fontSize = `${Math.max(9, fs - 2)}px`;
+          mCell.textContent = patTr.mrna[i] || "-";
+          mCell.onclick = () => selectPos(i);
+          $("mrnaRow").appendChild(mCell);
+        }
+
+        // Reference (WT) kodon + AMK řádek
+        $("wtCodonRow").innerHTML = "";
+        refTr.codons.forEach((c, idx) => {
+          const cDiv = document.createElement("div");
+          cDiv.className = `codon-box ${idx % 2 === 0 ? "codon-ref-0" : "codon-ref-1"}`;
+          cDiv.textContent = `${c.triplet}:${c.aa}`;
+          cDiv.title = `Reference (WT) kodon ${c.triplet} → ${c.aa}`;
+          cDiv.onclick = () => selectPos(Math.min(d.ref.length - 1, idx * 3));
+          $("wtCodonRow").appendChild(cDiv);
+        });
+
+        // Pacient kodon + AMK řádek
+        $("patCodonRow").innerHTML = "";
+        patTr.codons.forEach((c, idx) => {
+          const refC = refTr.codons[idx];
+          const cDiv = document.createElement("div");
+          let bg = idx % 2 === 0 ? "codon-pat-0" : "codon-pat-1";
+          if (c.isStop) bg = "codon-stop";
+          else if (!refC || c.aa !== refC.aa || c.triplet !== refC.triplet) bg = "codon-mut";
+          cDiv.className = `codon-box ${bg}`;
+          cDiv.textContent = `${c.triplet}:${c.aa}`;
+          cDiv.title = `Pacient kodon ${c.triplet} → ${c.aa}`;
+          cDiv.onclick = () => selectPos(Math.min(d.ref.length - 1, idx * 3));
+          $("patCodonRow").appendChild(cDiv);
+        });
+
+        renderChromatogram(d);
+        updateInspector();
+        renderMarkedList();
+      }
+
+      function renderChromatogram(d) {
+        const len = d.ref.length;
+        const rowW = $("refRow").scrollWidth || $("refRow").getBoundingClientRect().width;
+        const containerW = Math.max(300, rowW || $("chromRow").clientWidth || 860);
+        const w = containerW / len;
+        const totalW = containerW;
+        const h = 122;
+        const baseY = 110;
+        const svgNS = "http://www.w3.org/2000/svg";
+
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("width", String(totalW));
+        svg.setAttribute("height", String(h));
+        svg.setAttribute("viewBox", `0 0 ${totalW} ${h}`);
+        svg.style.display = "block";
+        svg.style.minWidth = `${totalW}px`;
+
+        const selRect = document.createElementNS(svgNS, "rect");
+        selRect.setAttribute("x", String(state.selectedPos * w));
+        selRect.setAttribute("y", "0");
+        selRect.setAttribute("width", String(w));
+        selRect.setAttribute("height", String(h));
+        selRect.setAttribute("fill", "rgba(234, 88, 12, 0.14)");
+        svg.appendChild(selRect);
+
+        const line = document.createElementNS(svgNS, "line");
+        line.setAttribute("x1", "0");
+        line.setAttribute("x2", String(totalW));
+        line.setAttribute("y1", String(baseY));
+        line.setAttribute("y2", String(baseY));
+        line.setAttribute("stroke", "#94a3b8");
+        svg.appendChild(line);
+
+        const targetAtPos = {};
+        d.targets.forEach(t => { targetAtPos[t.pos] = t; });
+
+        const steps = len * 6;
+        const paths = { A: [], C: [], G: [], T: [] };
+
+        for (let s = 0; s <= steps; s++) {
+          const pf = s / 6;
+          const idx = Math.min(len - 1, Math.floor(pf));
+          const phase = pf - idx;
+          const chPat = d.patient[idx];
+          const art = targetAtPos[idx];
+          const gaus = Math.exp(-Math.pow((phase - 0.5) / 0.23, 2));
+
+          let noise = 1.5 + Math.abs(Math.sin(s * 1.3)) * 1.2;
+          if (art && art.kind === "artifact" && art.artifactType === "noise") {
+            noise = 9 + Math.abs(Math.cos(s * 2.1)) * 6;
+          }
+
+          ["A", "C", "G", "T"].forEach(b => {
+            let amp = noise * 0.4;
+            if (chPat === b) {
+              amp += 96 * gaus;
+            } else if (IUPAC_PAIRS[chPat] && IUPAC_PAIRS[chPat].includes(b)) {
+              amp += 74 * gaus;
+            }
+
+            if (art && art.kind === "artifact") {
+              if (art.artifactType === "noise" && chPat === b) {
+                amp = noise * 0.4 + 30 * Math.exp(-Math.pow((phase - 0.5) / 0.42, 2));
+              } else if (art.artifactType === "speck" && b === "G" && chPat !== "G") {
+                amp += 46 * Math.exp(-Math.pow((phase - 0.5) / 0.08, 2));
+              }
+            }
+
+            const x = pf * w;
+            const y = Math.max(10, baseY - amp);
+            paths[b].push(`${s === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`);
+          });
+        }
+
+        ["A", "C", "G", "T"].forEach(b => {
+          const p = document.createElementNS(svgNS, "path");
+          p.setAttribute("d", paths[b].join(" "));
+          p.setAttribute("fill", "none");
+          p.setAttribute("stroke", CHROM_COLORS[b]);
+          p.setAttribute("stroke-width", "1.6");
+          svg.appendChild(p);
+        });
+
+        Object.keys(state.marks).forEach(k => {
+          const pos = Number(k);
+          const dot = document.createElementNS(svgNS, "circle");
+          dot.setAttribute("cx", String(pos * w + w / 2));
+          dot.setAttribute("cy", "6");
+          dot.setAttribute("r", "3.5");
+          dot.setAttribute("fill", "#d97706");
+          svg.appendChild(dot);
+        });
+
+        svg.onclick = (ev) => {
+          const rect = svg.getBoundingClientRect();
+          const idx = Math.max(0, Math.min(len - 1, Math.floor(((ev.clientX - rect.left) / rect.width) * len)));
+          selectPos(idx);
+        };
+
+        $("chromRow").innerHTML = "";
+        $("chromRow").appendChild(svg);
+      }
+
+      function selectPos(idx) {
+        if (!state.caseData) return;
+        state.selectedPos = Math.max(0, Math.min(state.caseData.ref.length - 1, idx));
+        renderAll();
+      }
+
+      /* =======================================================================
+         ZAŠKRTÁVACÍ INSPEKTOR ROZHODNUTÍ (BEZ MOLEKULÁRNÍHO DŮSLEDKU)
+         ======================================================================= */
+      function setSingleChecked(selector, value) {
+        document.querySelectorAll(selector).forEach(cb => {
+          cb.checked = Boolean(value && cb.value === value);
+        });
+      }
+
+      function getCheckedValue(selector) {
+        const found = Array.from(document.querySelectorAll(selector)).find(cb => cb.checked);
+        return found ? found.value : null;
+      }
+
+      function syncCheckGroupsVisibility() {
+        const isArt = $("chkKindArtifact").checked && !$("chkKindVariant").checked;
+        $("varChecksGroup").style.display = isArt ? "none" : "flex";
+      }
+
+      function resetDecisionCheckboxes() {
+        $("chkKindVariant").checked = false;
+        $("chkKindArtifact").checked = false;
+        setSingleChecked(".var-type-chk", null);
+        syncCheckGroupsVisibility();
+      }
+
+      function updateInspector() {
+        const d = state.caseData;
+        if (!d) return;
+        const i = state.selectedPos;
+        const refTr = translateSeq(d.ref);
+        const patTr = translateSeq(d.patient);
+        const wtCIdx = refTr.posToCodon[i] || 0;
+        const patCIdx = patTr.posToCodon[i] || 0;
+        const wtCod = refTr.codons[wtCIdx];
+        const patCod = patTr.codons[patCIdx];
+
+        $("posTitle").textContent = `Pozice #${i + 1}`;
+        $("kvWtBase").textContent = `${d.ref[i]} (${dnaToMrnaChar(d.ref[i])})`;
+        $("kvPatBase").textContent = `${d.patient[i]} (${dnaToMrnaChar(d.patient[i])})`;
+        $("kvWtCodon").textContent = wtCod ? `${wtCod.triplet} → ${wtCod.aa}` : "-";
+        $("kvPatCodon").textContent = patCod ? `${patCod.triplet} → ${patCod.aa}` : "-";
+
+        const m = state.marks[i];
+        if (m) {
+          $("chkKindVariant").checked = m.kind === "variant";
+          $("chkKindArtifact").checked = m.kind === "artifact";
+          setSingleChecked(".var-type-chk", m.variantType);
+          syncCheckGroupsVisibility();
+        } else {
+          resetDecisionCheckboxes();
+        }
+      }
+
+      function saveMark() {
+        if (!state.caseData || state.submitted) return;
+        const isVar = $("chkKindVariant").checked;
+        const isArt = $("chkKindArtifact").checked;
+        if (!isVar && !isArt) {
+          $("decisionHintMsg").textContent = `Vyberte prosím Variant nebo Artefakt na pozici #${state.selectedPos + 1}.`;
+          return;
+        }
+        const kind = isArt && !isVar ? "artifact" : "variant";
+
+        state.marks[state.selectedPos] = {
+          kind,
+          variantType: kind === "variant" ? getCheckedValue(".var-type-chk") : null,
+          artifactType: null
+        };
+        renderAll();
+        resetDecisionCheckboxes();
+        $("decisionHintMsg").textContent = `Rozhodnutí na pozici #${state.selectedPos + 1} uloženo.`;
+      }
+
+      function removeMark() {
+        delete state.marks[state.selectedPos];
+        renderAll();
+        resetDecisionCheckboxes();
+        $("decisionHintMsg").textContent = `Pozice #${state.selectedPos + 1} odstraněna ze seznamu.`;
+      }
+
+      function renderMarkedList() {
+        const keys = Object.keys(state.marks).map(Number).sort((a, b) => a - b);
+        $("markedCount").textContent = `Označeno: ${keys.length}`;
+        const list = $("markedList");
+        list.innerHTML = "";
+        if (!keys.length) {
+          list.innerHTML = `<div style="color:var(--text-muted); font-size:11px;">Zatím není označena žádná pozice.</div>`;
+          return;
+        }
+        keys.forEach(p => {
+          const item = state.marks[p];
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `marked-btn ${p === state.selectedPos ? "current" : ""}`;
+          const vTxt = item.variantType ? VAR_LABELS[item.variantType] : "nevybraný typ";
+          const txt = item.kind === "variant" ? `Variant: ${vTxt}` : "Artefakt";
+          btn.innerHTML = `<span><strong>#${p + 1}</strong> ${txt}</span><span>Upravit</span>`;
+          btn.onclick = () => selectPos(p);
+          list.appendChild(btn);
+        });
+      }
+
+      /* =======================================================================
+         NÁPOVĚDA A VYHODNOCENÍ PŘÍPADU VE VÝSLEDKOVÉM MODÁLNÍM OKNĚ
+         ======================================================================= */
+      function evaluateCase() {
+        const d = state.caseData;
+        if (!d) return;
+
+        if (!state.submitted) {
+          state.submitted = true;
+          state.completed++;
+
+          const markedSet = new Set(Object.keys(state.marks).map(Number));
+          const targetMap = new Map(d.targets.map(t => [t.pos, t]));
+          const allPos = Array.from(new Set([...d.targets.map(t => t.pos), ...markedSet])).sort((a, b) => a - b);
+
+          const refTr = translateSeq(d.ref);
+          const patTr = translateSeq(d.patient);
+
+          let pts = 0;
+          let allOk = true;
+          const evalList = $("evalList");
+          evalList.innerHTML = "";
+
+          allPos.forEach(p => {
+            const t = targetMap.get(p);
+            const m = state.marks[p];
+            const wtCod = refTr.codons[refTr.posToCodon[p] || 0];
+            const patCod = patTr.codons[patTr.posToCodon[p] || 0];
+            const codonLine = `<span class="tag-ref">Reference: ${wtCod ? wtCod.triplet + " (" + wtCod.aa + ")" : "-"}</span> → <span class="tag-pat">Pacient: ${patCod ? patCod.triplet + " (" + patCod.aa + ")" : "-"}</span>`;
+
+            const row = document.createElement("div");
+
+            if (t && m) {
+              const effectText = describeMolecularEffect(t, d);
+              if (t.kind === "artifact" && m.kind === "artifact") {
+                pts += 100;
+                row.className = "eval-row ok";
+                row.innerHTML = `
+                  <div><strong>Pozice #${p + 1}: Správně určený Artefakt</strong></div>
+                  <div>${codonLine}</div>
+                  <div><strong>Molekulární důsledek:</strong> ${effectText}</div>
+                `;
+              } else if (t.kind === "variant" && m.kind === "variant" && m.variantType === t.variantType) {
+                pts += 100;
+                row.className = "eval-row ok";
+                row.innerHTML = `
+                  <div><strong>Pozice #${p + 1}: Správně určený Variant</strong> (${VAR_LABELS[t.variantType]})</div>
+                  <div>${codonLine}</div>
+                  <div><strong>Molekulární důsledek:</strong> ${effectText}</div>
+                `;
+              } else {
+                allOk = false;
+                pts += 25;
+                row.className = "eval-row bad";
+                row.innerHTML = `
+                  <div><strong>Pozice #${p + 1}: Nesprávné určení</strong> – ${t.info}</div>
+                  <div>${codonLine}</div>
+                  <div><strong>Molekulární důsledek:</strong> ${effectText}</div>
+                `;
+              }
+            } else if (t && !m) {
+              allOk = false;
+              row.className = "eval-row bad";
+              row.innerHTML = `
+                <div><strong>Pozice #${p + 1}: Nepovšimnuto</strong> – ${t.info}</div>
+                <div>${codonLine}</div>
+                <div><strong>Molekulární důsledek:</strong> ${describeMolecularEffect(t, d)}</div>
+              `;
+            } else {
+              allOk = false;
+              row.className = "eval-row bad";
+              row.innerHTML = `
+                <div><strong>Pozice #${p + 1}: Označena pozice bez cílové změny</strong></div>
+                <div>${codonLine}</div>
+              `;
+            }
+            evalList.appendChild(row);
+          });
+
+          pts = Math.max(0, pts - state.hints * 10);
+          state.score += pts;
+          if (allOk) state.perfect++;
+
+          const acc = Math.round((state.perfect / state.completed) * 100);
+          $("scoreVal").textContent = String(state.score);
+          $("accVal").textContent = `${acc} %`;
+
+          $("resultModalCode").textContent = d.code;
+          $("resultSummaryLine").textContent =
+            `Body za případ: ${pts} | Celkové skóre: ${state.score} | Úspěšnost: ${acc} %`;
+        }
+
+        $("resultModal").classList.add("open");
+      }
+
+      function loadCustom(refRaw, patRaw) {
+        const ref = (refRaw || "").toUpperCase().replace(/[^ACGT-]/g, "");
+        if (ref.length < 6) return;
+        let pat = (patRaw || "").toUpperCase().replace(/[^ACGTWRKSYMN-]/g, "");
+        if (pat.length < ref.length) pat = pat.padEnd(ref.length, "A");
+        if (pat.length > ref.length) pat = pat.slice(0, ref.length);
+
+        const targets = [];
+        for (let i = 0; i < ref.length; i++) {
+          if (pat[i] !== ref[i]) {
+            targets.push({
+              pos: i,
+              kind: pat[i] === "N" ? "artifact" : "variant",
+              variantType: pat[i] === "-" ? "frameshift_del" : (IUPAC_PAIRS[pat[i]] ? "heterozygous" : "missense"),
+              artifactType: pat[i] === "N" ? "speck" : null,
+              info: `Vlastní rozdíl na pozici #${i + 1} (${ref[i]} → ${pat[i]}).`
+            });
+          }
+        }
+
+        state.submitted = false;
+        state.marks = {};
+        state.selectedPos = targets.length ? targets[0].pos : 0;
+        state.caseData = {
+          code: "CUSTOM",
+          demo: "Vlastní testovací vzorek",
+          symp: "Uživatelská sekvence pro testování.",
+          fam: "Bez záznamu",
+          sus: "Vlastní analýza",
+          ref,
+          patient: pat,
+          targets
+        };
+        $("resultModal").classList.remove("open");
+        closeBriefModalAndInvestigate();
+      }
+
+      /* =======================================================================
+         PROPOJENÍ UDÁLOSTÍ
+         ======================================================================= */
+      $("modeStdBtn").onclick = () => { state.mode = "standard"; startNewCase(); };
+      $("modeAdvBtn").onclick = () => { state.mode = "advanced"; startNewCase(); };
+      $("diff1Btn").onclick = () => { state.difficulty = 1; startNewCase(); };
+      $("diff2Btn").onclick = () => { state.difficulty = 2; startNewCase(); };
+      $("diff3Btn").onclick = () => { state.difficulty = 3; startNewCase(); };
+
+      $("newCaseBtn").onclick = startNewCase;
+      $("nextCaseAfterResultBtn").onclick = startNewCase;
+      $("closeResultBtn").onclick = () => { $("resultModal").classList.remove("open"); };
+      $("showBriefBtn").onclick = openBriefModal;
+      $("reopenBriefBtn").onclick = openBriefModal;
+      $("investigateBtn").onclick = closeBriefModalAndInvestigate;
+      $("submitCaseInlineBtn").onclick = evaluateCase;
+
+      $("zoomInBtn").onclick = () => { state.zoom = Math.min(1.6, Number((state.zoom + 0.15).toFixed(2))); renderAll(); };
+      $("zoomOutBtn").onclick = () => { state.zoom = Math.max(0.8, Number((state.zoom - 0.15).toFixed(2))); renderAll(); };
+      $("shiftLeftBtn").onclick = () => { $("bioScroll").scrollLeft = Math.max(0, $("bioScroll").scrollLeft - 140); };
+      $("shiftRightBtn").onclick = () => { $("bioScroll").scrollLeft = $("bioScroll").scrollLeft + 140; };
+
+      $("prevDiffBtn").onclick = () => {
+        const diffs = getDiffs();
+        if (!diffs.length) return;
+        const prev = [...diffs].reverse().find(p => p < state.selectedPos);
+        selectPos(typeof prev === "number" ? prev : diffs[diffs.length - 1]);
+      };
+
+      $("nextDiffBtn").onclick = () => {
+        const diffs = getDiffs();
+        if (!diffs.length) return;
+        const next = diffs.find(p => p > state.selectedPos);
+        selectPos(typeof next === "number" ? next : diffs[0]);
+      };
+
+      // Exkluzivní zaškrtávací chování v rámci každé skupiny
+      $("chkKindVariant").onchange = () => {
+        if ($("chkKindVariant").checked) $("chkKindArtifact").checked = false;
+        else if (!$("chkKindArtifact").checked) $("chkKindVariant").checked = true;
+        syncCheckGroupsVisibility();
+      };
+
+      $("chkKindArtifact").onchange = () => {
+        if ($("chkKindArtifact").checked) $("chkKindVariant").checked = false;
+        else if (!$("chkKindVariant").checked) $("chkKindVariant").checked = true;
+        syncCheckGroupsVisibility();
+      };
+
+      document.querySelectorAll(".var-type-chk").forEach(cb => {
+        cb.onchange = () => {
+          if (cb.checked) setSingleChecked(".var-type-chk", cb.value);
+        };
+      });
+
+      window.addEventListener("resize", () => {
+        if ($("mainArea").classList.contains("active") && state.caseData) {
+          renderChromatogram(state.caseData);
+        }
+      });
+
+      $("saveBtn").onclick = saveMark;
+      $("unmarkBtn").onclick = removeMark;
+
+      $("toggleCustomBtn").onclick = () => {
+        const open = $("customBody").classList.toggle("open");
+        $("toggleCustomBtn").textContent = open ? "Sbalit" : "Rozbalit";
+      };
+
+      $("loadCustomBtn").onclick = () => loadCustom($("customRef").value, $("customPat").value);
+      $("sampleHetBtn").onclick = () => {
+        const r = "ATGGCTCTGAAAGTTCTGCTGACCGCTGGTGCTACCATTGTGGCTCTG";
+        const p = r.slice(0, 14) + "R" + r.slice(15);
+        $("customRef").value = r;
+        $("customPat").value = p;
+        loadCustom(r, p);
+      };
+      $("sampleDelBtn").onclick = () => {
+        const r = "ATGGCTCTGAAAGTTCTGCTGACCGCTGGTGCTACCATTGTGGCTCTG";
+        const p = r.slice(0, 10) + "-" + r.slice(11);
+        $("customRef").value = r;
+        $("customPat").value = p;
+        loadCustom(r, p);
+      };
+      $("sampleStopBtn").onclick = () => {
+        const r = "ATGGCTCTGAAAGTTCTGCTGACCGCTGGTGCTACCATTGTGGCTCTG";
+        const p = r.slice(0, 12) + "TAG" + r.slice(15);
+        $("customRef").value = r;
+        $("customPat").value = p;
+        loadCustom(r, p);
+      };
+
+      // Start hry s modálním oknem popisu případu
+      startNewCase();
+    })();
+  </script>
+</body>
+</html>
